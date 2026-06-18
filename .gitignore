@@ -1,0 +1,7 @@
+# Никогда не коммитим секреты
+api_key
+*.key
+.deepseek/
+.env
+.env.*
+.DS_Store

@@ -1,0 +1,30 @@
+#!/bin/zsh
+# deepseek — делегирование одной задачи модели DeepSeek из основного Claude (Opus).
+# Запускает Claude Code на DeepSeek в ТЕКУЩЕЙ папке, headless, выполняет задачу,
+# возвращает результат в stdout. Это «дешёвые руки» под управлением Opus-оркестратора.
+#
+#   deepseek "<task>"        # DeepSeek V4 Pro  (основная, для содержательной работы)
+#   deepseek -f "<task>"     # DeepSeek V4 Flash (для тривиального: бойлерплейт, переименования)
+#
+# Инструментам делегата разрешены ТОЛЬКО файлы и поиск (Read/Write/Edit/Glob/Grep),
+# без произвольного bash — Opus остаётся единственным, кто может выполнять команды.
+
+KEY_FILE="$HOME/.deepseek/api_key"
+[[ -s "$KEY_FILE" ]] || { print -u2 "❌ нет ключа DeepSeek ($KEY_FILE)"; exit 1; }
+
+MODEL="deepseek-v4-pro"
+if [[ "$1" == "-f" || "$1" == "--flash" ]]; then MODEL="deepseek-v4-flash"; shift; fi
+[[ -n "$1" ]] || { print -u2 'usage: deepseek [-f|--flash] "<task>"'; exit 1; }
+
+TOKEN="$(tr -d ' \t\r\n' < "$KEY_FILE")"
+unset ANTHROPIC_API_KEY
+
+print -u2 "🔻 делегирую в DeepSeek ($MODEL) …"
+ANTHROPIC_BASE_URL="https://api.deepseek.com/anthropic" \
+ANTHROPIC_AUTH_TOKEN="$TOKEN" \
+ANTHROPIC_MODEL="$MODEL" \
+ANTHROPIC_DEFAULT_OPUS_MODEL="$MODEL" \
+ANTHROPIC_DEFAULT_SONNET_MODEL="$MODEL" \
+ANTHROPIC_DEFAULT_HAIKU_MODEL="deepseek-v4-flash" \
+ANTHROPIC_SMALL_FAST_MODEL="deepseek-v4-flash" \
+exec claude -p "$*" --permission-mode acceptEdits --allowedTools "Read,Write,Edit,Glob,Grep"

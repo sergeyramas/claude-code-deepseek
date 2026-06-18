@@ -1,0 +1,35 @@
+#!/bin/zsh
+# claude-deepseek — Claude Code, работающий через ОФИЦИАЛЬНЫЙ Anthropic-эндпоинт DeepSeek.
+# Прямой метод, БЕЗ прокси. Ключ читается из ~/.deepseek/api_key (не из глобального env).
+# Обычный `claude` (твоя подписка, Opus 4.8) этим НЕ затрагивается — это отдельная команда.
+#
+# Переопределить модель на запуск:  DEEPSEEK_MODEL=deepseek-reasoner claude-deepseek
+
+set -e
+KEY_FILE="$HOME/.deepseek/api_key"
+
+if [[ ! -s "$KEY_FILE" ]]; then
+  print -u2 "❌ Нет ключа DeepSeek в $KEY_FILE"
+  print -u2 "   Создай ключ: https://platform.deepseek.com/api_keys  и положи его туда одной строкой."
+  exit 1
+fi
+
+TOKEN="$(tr -d ' \t\r\n' < "$KEY_FILE")"
+export ANTHROPIC_BASE_URL="https://api.deepseek.com/anthropic"
+# Только ANTHROPIC_AUTH_TOKEN (Bearer) — штатный способ для стороннего эндпоинта.
+# Гасим возможный унаследованный ANTHROPIC_API_KEY, чтобы он не конфликтовал.
+unset ANTHROPIC_API_KEY
+export ANTHROPIC_AUTH_TOKEN="$TOKEN"
+
+# Модели DeepSeek V4. Pro — основная, Flash — для мелких/субагентских задач.
+MODEL="${DEEPSEEK_MODEL:-deepseek-v4-pro}"
+SMALL="${DEEPSEEK_SMALL_MODEL:-deepseek-v4-flash}"
+export ANTHROPIC_MODEL="$MODEL"
+export ANTHROPIC_DEFAULT_OPUS_MODEL="$MODEL"
+export ANTHROPIC_DEFAULT_SONNET_MODEL="$MODEL"
+export ANTHROPIC_DEFAULT_HAIKU_MODEL="$SMALL"
+export ANTHROPIC_SMALL_FAST_MODEL="$SMALL"
+export CLAUDE_CODE_SUBAGENT_MODEL="$SMALL"
+
+print -u2 "🟢 Claude Code → DeepSeek ($MODEL) | base=$ANTHROPIC_BASE_URL"
+exec claude "$@"
